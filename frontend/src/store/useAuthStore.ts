@@ -14,13 +14,19 @@ interface AuthState {
   logout: () => void;
 }
 
+const DEFAULT_USER: User = {
+  id: 'direct-access',
+  username: 'Operator',
+  role: 'operator',
+};
+
 export const useAuthStore = create<AuthState>()(
   persist(
     (set) => ({
-      user: null,
+      user: DEFAULT_USER,
       token: null,
       login: (user, token) => set({ user, token }),
-      logout: () => set({ user: null, token: null }),
+      logout: () => set({ user: DEFAULT_USER, token: null }),
     }),
     {
       name: 'auth-storage',

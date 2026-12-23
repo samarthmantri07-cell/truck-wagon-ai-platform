@@ -10,10 +10,12 @@ import { AiDetectionResult, VideoDetectionResponse } from '@/types/api';
 export default function Detection() {
   const [file, setFile] = useState<File | null>(null);
   const [preview, setPreview] = useState<string | null>(null);
+  const [imgDims, setImgDims] = useState<{ w: number; h: number } | null>(null);
   const [result, setResult] = useState<AiDetectionResult | null>(null);
   const [videoResult, setVideoResult] = useState<VideoDetectionResponse | null>(null);
   const [isVideo, setIsVideo] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const aiBaseUrl = process.env.NEXT_PUBLIC_AI_URL || 'http://localhost:8000';
 
   const { mutate: detectImage, isPending: isImagePending, error: imageError } = useUploadDetection();
   const { mutate: detectVideo, isPending: isVideoPending, error: videoError } = useUploadVideoDetection();
@@ -24,7 +26,11 @@ export default function Detection() {
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const selected = e.target.files?.[0];
     if (selected) {
+      if (preview && preview.startsWith('blob:')) {
+        URL.revokeObjectURL(preview);
+      }
       setFile(selected);
+      setImgDims(null);
       setResult(null);
       setVideoResult(null);
       
@@ -61,11 +67,18 @@ export default function Detection() {
   };
 
   const handleClear = () => {
+    if (preview && preview.startsWith('blob:')) {
+      URL.revokeObjectURL(preview);
+    }
     setFile(null);
     setPreview(null);
+    setImgDims(null);
     setResult(null);
     setVideoResult(null);
     setIsVideo(false);
+    if (fileInputRef.current) {
+      fileInputRef.current.value = '';
+    }
   };
 
   return (
@@ -124,7 +137,7 @@ export default function Detection() {
                   <div className="w-full h-full flex flex-col items-center justify-center relative">
                     {videoResult ? (
                       <video 
-                        src={`http://localhost:8000${videoResult.processed_video}`} 
+                        src={`${aiBaseUrl}${videoResult.processed_video}`} 
                         controls 
                         className="max-w-full max-h-[600px] object-contain rounded border border-slate-800"
                         autoPlay
@@ -139,10 +152,25 @@ export default function Detection() {
                   </div>
                 ) : (
                   <div className="relative inline-block max-w-full max-h-full">
-                    <img src={preview} alt="Upload preview" className="max-w-full max-h-[600px] object-contain rounded border border-slate-800" />
+                    <img
+                      src={preview}
+                      alt="Upload preview"
+                      onLoad={(e) => {
+                        const img = e.currentTarget;
+                        if (img.naturalWidth > 0 && img.naturalHeight > 0) {
+                          setImgDims({ w: img.naturalWidth, h: img.naturalHeight });
+                        }
+                      }}
+                      className="max-w-full max-h-[600px] object-contain rounded border border-slate-800 block"
+                    />
                     
-                    {/* Bounding Boxes overlay */}
-                    {result && result.ai_result.detections.map((det, i) => (
+                    {/* Bounding Boxes overlay normalized from pixel coordinates */}
+                    {result && imgDims && result.ai_result.detections.map((det, i) => {
+                      const leftPct = (det.bbox.x1 / imgDims.w) * 100;
+                      const topPct = (det.bbox.y1 / imgDims.h) * 100;
+                      const widthPct = ((det.bbox.x2 - det.bbox.x1) / imgDims.w) * 100;
+                      const heightPct = ((det.bbox.y2 - det.bbox.y1) / imgDims.h) * 100;
+                      return (
                       <motion.div
                         key={i}
                         initial={{ opacity: 0, scale: 0.9 }}
@@ -150,10 +178,10 @@ export default function Detection() {
                         transition={{ delay: i * 0.1 }}
                         className="absolute border-2 shadow-sm pointer-events-none"
                         style={{
-                          left: `${det.bbox.x1}%`,
-                          top: `${det.bbox.y1}%`,
-                          width: `${det.bbox.x2 - det.bbox.x1}%`,
-                          height: `${det.bbox.y2 - det.bbox.y1}%`,
+                          left: `${leftPct}%`,
+                          top: `${topPct}%`,
+                          width: `${widthPct}%`,
+                          height: `${heightPct}%`,
                           borderColor: det.class_name.includes('loaded') ? '#10b981' : '#f59e0b',
                         }}
                       >
@@ -164,7 +192,8 @@ export default function Detection() {
                           {det.class_name.replace(/_/g, ' ')} {(det.confidence * 100).toFixed(0)}%
                         </div>
                       </motion.div>
-                    ))}
+                      );
+                    })}
                   </div>
                 )}
                 
@@ -188,9 +217,10 @@ export default function Detection() {
           {videoResult && (
             <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} className="flex justify-end">
               <a 
-                href={`http://localhost:8000${videoResult.processed_video}`} 
+                href={`${aiBaseUrl}${videoResult.processed_video}`} 
                 download
                 target="_blank"
+                rel="noopener noreferrer"
                 className="inline-flex items-center gap-2 px-4 py-2 bg-muted text-foreground rounded-lg hover:bg-muted/80 transition-colors text-sm font-medium"
               >
                 <Download className="w-4 h-4" /> Download Annotated Video
@@ -219,7 +249,7 @@ export default function Detection() {
             
             {error && (
               <div className="p-5 text-sm text-red-500 bg-red-50 dark:bg-red-950/20">
-                Failed to process file. Make sure the AI Engine is running.
+                {(error as any)?.response?.data?.message || 'Failed to process file. Verify the Backend, Database, and AI Engine are running.'}
               </div>
             )}
 

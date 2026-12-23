@@ -31,8 +31,9 @@ app.use('/api/users', require('./routes/userRoutes'));
 app.use('/api/detections', require('./routes/detectionRoutes'));
 app.use('/api/dashboard', require('./routes/dashboardRoutes'));
 app.use('/api/reports', require('./routes/reportRoutes'));
+app.use('/api/settings', require('./routes/settingsRoutes'));
 
-// Health and Settings
+// Health Check
 app.get('/api/health', async (req, res) => {
   const aiHealth = await checkAiHealth();
   res.json({
@@ -40,10 +41,6 @@ app.get('/api/health', async (req, res) => {
     backend: 'Node.js Express',
     ai_engine: aiHealth
   });
-});
-
-app.get('/api/settings', (req, res) => {
-  res.json({ message: 'Settings endpoint' });
 });
 
 // Error Handler

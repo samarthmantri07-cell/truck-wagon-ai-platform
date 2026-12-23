@@ -1,13 +1,28 @@
 'use client';
+import { useState, useMemo } from 'react';
 import { motion } from 'framer-motion';
 import DashboardLayout from '@/layouts/DashboardLayout';
-import { FileText, Download, Filter, Calendar } from 'lucide-react';
+import { FileText, Download, Filter, Calendar, AlertTriangle } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useReports, useGenerateReport } from '@/hooks/useReports';
 
 export default function Reports() {
-  const { data: reports, isLoading } = useReports();
-  const { mutate: generateReport, isPending } = useGenerateReport();
+  const { data: reports, isLoading, isError } = useReports();
+  const { mutate: generateReport, isPending, error: genError } = useGenerateReport();
+  const [statusFilter, setStatusFilter] = useState<'ALL' | 'PASSED' | 'FLAGGED'>('ALL');
+  const [searchQuery, setSearchQuery] = useState('');
+
+  const filteredReports = useMemo(() => {
+    if (!reports) return [];
+    return reports.filter((r) => {
+      if (statusFilter !== 'ALL' && r.inspectionStatus !== statusFilter) return false;
+      if (searchQuery.trim()) {
+        const q = searchQuery.toLowerCase();
+        return r.reportId.toLowerCase().includes(q) || r.vehicleType.toLowerCase().includes(q);
+      }
+      return true;
+    });
+  }, [reports, statusFilter, searchQuery]);
 
   const handleDownload = (filePath: string, filename: string) => {
     const baseUrl = process.env.NEXT_PUBLIC_API_URL?.replace('/api', '') || 'http://localhost:5000';
@@ -46,16 +61,42 @@ export default function Reports() {
       </div>
 
       {/* Filters */}
-      <div className="flex items-center gap-3 mb-6">
-        <div className="flex items-center gap-2 px-3 h-9 rounded-lg border border-border bg-card text-sm text-muted-foreground cursor-pointer hover:text-foreground transition-colors">
-          <Calendar className="w-4 h-4" />
-          <span>Date Range</span>
+      <div className="flex flex-wrap items-center gap-3 mb-6">
+        <div className="flex items-center gap-2 px-3 h-9 rounded-lg border border-border bg-card text-sm">
+          <Calendar className="w-4 h-4 text-muted-foreground" />
+          <input
+            type="text"
+            placeholder="Filter by ID or vehicle..."
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            className="bg-transparent text-sm text-foreground placeholder:text-muted-foreground focus:outline-none w-44"
+          />
         </div>
-        <div className="flex items-center gap-2 px-3 h-9 rounded-lg border border-border bg-card text-sm text-muted-foreground cursor-pointer hover:text-foreground transition-colors">
-          <Filter className="w-4 h-4" />
-          <span>Filter</span>
+        <div className="flex items-center gap-1.5">
+          {(['ALL', 'PASSED', 'FLAGGED'] as const).map((status) => (
+            <button
+              key={status}
+              onClick={() => setStatusFilter(status)}
+              className={cn(
+                'flex items-center gap-1.5 px-3 h-9 rounded-lg text-xs font-medium transition-colors',
+                statusFilter === status
+                  ? 'bg-foreground text-background'
+                  : 'border border-border bg-card text-muted-foreground hover:text-foreground'
+              )}
+            >
+              {status === 'ALL' && <Filter className="w-3.5 h-3.5" />}
+              {status === 'ALL' ? 'All Statuses' : status}
+            </button>
+          ))}
         </div>
       </div>
+
+      {(isError || genError) && (
+        <div className="mb-5 p-4 rounded-xl border border-error/20 bg-error/10 text-error text-xs font-medium flex items-center gap-2">
+          <AlertTriangle className="w-4 h-4 flex-shrink-0" />
+          {(genError as any)?.response?.data?.message || 'Unable to load or generate reports. Verify database connectivity and ensure detections exist.'}
+        </div>
+      )}
 
       {/* Report list */}
       <motion.div
@@ -67,10 +108,10 @@ export default function Reports() {
         <div className="divide-y divide-border">
           {isLoading ? (
             <div className="p-8 text-center text-sm text-muted-foreground">Loading reports...</div>
-          ) : !reports || reports.length === 0 ? (
-            <div className="p-8 text-center text-sm text-muted-foreground">No reports generated yet. Click 'Generate Report' to create one.</div>
+          ) : filteredReports.length === 0 ? (
+            <div className="p-8 text-center text-sm text-muted-foreground">No matching reports found. Click &apos;Generate Report&apos; to create one.</div>
           ) : (
-            reports.map((r, i) => {
+            filteredReports.map((r, i) => {
               const dateStr = new Date(r.date).toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' });
               const timeStr = new Date(r.date).toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' });
               const filename = r.filePath.split('/').pop() || 'Inspection_Report.pdf';

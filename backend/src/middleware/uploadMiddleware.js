@@ -2,13 +2,14 @@ const multer = require('multer');
 const path = require('path');
 const fs = require('fs');
 
+const uploadsDir = path.join(__dirname, '../../uploads');
+
 const storage = multer.diskStorage({
   destination(req, file, cb) {
-    const dir = 'uploads/';
-    if (!fs.existsSync(dir)){
-        fs.mkdirSync(dir, { recursive: true });
+    if (!fs.existsSync(uploadsDir)) {
+      fs.mkdirSync(uploadsDir, { recursive: true });
     }
-    cb(null, dir);
+    cb(null, uploadsDir);
   },
   filename(req, file, cb) {
     cb(
@@ -19,15 +20,16 @@ const storage = multer.diskStorage({
 });
 
 function checkFileType(file, cb) {
-  const filetypes = /jpg|jpeg|png|webp|mp4|avi|mov|mkv/;
-  const extname = filetypes.test(path.extname(file.originalname).toLowerCase());
-  const mimetype = filetypes.test(file.mimetype);
+  const allowedExtensions = /\.(jpe?g|png|webp|mp4|avi|mov|mkv|webm)$/i;
+  const allowedMimetypes = /^(image\/(jpeg|jpg|png|webp)|video\/(mp4|x-msvideo|avi|quicktime|x-matroska|webm)|application\/octet-stream)$/i;
 
-  if (extname && mimetype) {
+  const extOk = allowedExtensions.test(path.extname(file.originalname).toLowerCase());
+  const mimeOk = allowedMimetypes.test(file.mimetype);
+
+  if (extOk && mimeOk) {
     return cb(null, true);
-  } else {
-    cb(new Error('Images and Videos only!'), false);
   }
+  cb(new Error('Images (JPEG, PNG, WebP) and Videos (MP4, AVI, MOV, MKV) only!'), false);
 }
 
 const upload = multer({

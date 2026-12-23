@@ -9,6 +9,9 @@ export interface DashboardStats {
   total_detections: number;
   loaded: number;
   empty: number;
+  trucks?: number;
+  wagons?: number;
+  avg_accuracy?: number;
   active_cameras: number;
   system_uptime: string;
 }
@@ -17,6 +20,9 @@ export interface AnalyticsThroughput {
   time: string;
   loaded: number;
   empty: number;
+  trucks?: number;
+  wagons?: number;
+  accuracy?: number;
 }
 
 export interface DetectionObject {

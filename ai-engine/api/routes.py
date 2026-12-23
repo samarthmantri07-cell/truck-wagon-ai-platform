@@ -7,6 +7,8 @@ from .video import process_video
 import os
 import shutil
 import base64
+import tempfile
+import uuid
 import cv2
 import numpy as np
 
@@ -43,18 +45,13 @@ async def predict_endpoint(file: UploadFile = File(...)):
 @router.post("/video/predict")
 async def video_predict_endpoint(file: UploadFile = File(...)):
     logger.info(f"Received video prediction request for file: {file.filename}")
+    safe_name = os.path.basename(file.filename or "video.mp4")
+    temp_path = os.path.join(tempfile.gettempdir(), f"vantage_{uuid.uuid4().hex}_{safe_name}")
     try:
-        # Save temp file
-        temp_path = f"temp_{file.filename}"
         with open(temp_path, "wb") as buffer:
             shutil.copyfileobj(file.file, buffer)
-            
+
         result = process_video(temp_path)
-        
-        # Remove temp file
-        if os.path.exists(temp_path):
-            os.remove(temp_path)
-            
         return {
             "success": True,
             "data": result
@@ -62,6 +59,12 @@ async def video_predict_endpoint(file: UploadFile = File(...)):
     except Exception as e:
         logger.error(f"Video processing failure: {e}", exc_info=True)
         raise HTTPException(status_code=500, detail="Internal server error during video inference")
+    finally:
+        if os.path.exists(temp_path):
+            try:
+                os.remove(temp_path)
+            except OSError:
+                pass
 
 @router.post("/stream/predict")
 async def stream_predict_endpoint(image_b64: str = Body(..., embed=True)):
@@ -76,7 +79,8 @@ async def stream_predict_endpoint(image_b64: str = Body(..., embed=True)):
         if image is None:
             raise ValueError("Could not decode image")
 
-        detections, processing_time_ms = run_inference(image)
+        # Skip disk writes during high-frequency stream inference
+        detections, processing_time_ms = run_inference(image, save_output=False)
         
         formatted_detections = []
         for d in detections:

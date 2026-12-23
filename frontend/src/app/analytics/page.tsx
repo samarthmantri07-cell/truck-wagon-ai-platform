@@ -201,25 +201,29 @@ import { useDashboardStats, useAnalytics } from '@/hooks/useDashboard';
    PAGE
    ═══════════════════════════════════════════════════════════ */
 export default function Analytics() {
-  const { data: stats } = useDashboardStats();
-  const { data: analytics } = useAnalytics();
+  const { data: stats, isError: statsError } = useDashboardStats();
+  const { data: analytics, isError: analyticsError } = useAnalytics();
 
-  const total = stats?.total_detections || 1432;
-  const loaded = stats?.loaded || 845;
-  const empty = stats?.empty || 587;
+  const total = stats?.total_detections ?? 0;
+  const loaded = stats?.loaded ?? 0;
+  const empty = stats?.empty ?? 0;
+  const avgAccuracy = stats?.avg_accuracy ?? 0;
 
-  // Enhance the analytics data for rich charts
-  const multiData = analytics?.map(d => ({
-    ...d,
-    trucks: Math.round(d.loaded * 0.65),
-    wagons: Math.round(d.loaded * 0.35),
-    accuracy: 96 + (Math.random() * 3 - 1.5),
-  })) || MULTI_DATA;
+  const multiData = (analytics && analytics.length > 0)
+    ? analytics.map(d => ({
+        ...d,
+        trucks: d.trucks ?? Math.round(d.loaded * 0.65),
+        wagons: d.wagons ?? Math.round(d.loaded * 0.35),
+        accuracy: d.accuracy ?? avgAccuracy,
+      }))
+    : [];
 
-  const pieData = [
-    { name: 'Loaded', value: loaded, color: COLORS.blue },
-    { name: 'Empty', value: empty, color: COLORS.slate },
-  ];
+  const pieData = (loaded + empty > 0)
+    ? [
+        { name: 'Loaded', value: loaded, color: COLORS.blue },
+        { name: 'Empty', value: empty, color: COLORS.slate },
+      ]
+    : [{ name: 'No Data', value: 1, color: COLORS.slate }];
 
   return (
     <DashboardLayout title="Analytics & Trends">
@@ -240,8 +244,13 @@ export default function Analytics() {
           transition={{ duration: 0.6, delay: 0.1 }}
           className="mt-1 text-body-sm text-muted-foreground"
         >
-          Throughput trends, accuracy metrics, and gate activity — updated every shift.
+          Throughput trends, confidence metrics, and vehicle distribution from live database records.
         </motion.p>
+        {(statsError || analyticsError) && (
+          <div className="mt-4 p-3 rounded-xl border border-error/20 bg-error/10 text-error text-xs font-medium">
+            Unable to load live analytics from backend/database. Showing zeroed metrics until database is connected.
+          </div>
+        )}
       </div>
 
       {/* ── KPI Strip ── */}
@@ -250,7 +259,7 @@ export default function Analytics() {
           { label: 'Total Detected',  value: total, suffix: '',   color: COLORS.blue,   delay: 0    },
           { label: 'Loaded Vehicles', value: loaded,  suffix: '',   color: COLORS.green,  delay: 0.07 },
           { label: 'Empty Vehicles',  value: empty,  suffix: '',   color: COLORS.orange, delay: 0.14 },
-          { label: 'Avg Accuracy',    value: 96,   suffix: '.4%',color: COLORS.purple, delay: 0.21 },
+          { label: 'Avg Confidence',  value: Math.round(avgAccuracy), suffix: '%', color: COLORS.purple, delay: 0.21 },
         ].map((k) => (
           <motion.div
             key={k.label}
@@ -280,6 +289,9 @@ export default function Analytics() {
           delay={0.05}
         >
           <div className="h-64">
+            {multiData.length === 0 ? (
+              <div className="h-full flex items-center justify-center text-xs text-muted-foreground">No detection history yet. Run inspections to populate throughput charts.</div>
+            ) : (
             <ResponsiveContainer width="100%" height="100%">
               <AreaChart data={multiData} margin={{ top: 4, right: 4, left: -20, bottom: 0 }}>
                 <defs>
@@ -301,28 +313,32 @@ export default function Analytics() {
                 <Area type="monotone" dataKey="empty"  stroke={COLORS.orange} strokeWidth={2}   fill="url(#gradOrange)" name="Empty"  dot={false} animationDuration={1400} />
               </AreaChart>
             </ResponsiveContainer>
+            )}
           </div>
         </ChartCard>
 
         <ChartCard
           title="Detection Accuracy"
-          subtitle="% accuracy vs 95% target threshold"
+          subtitle="% confidence vs 95% target threshold"
           accent={COLORS.purple}
           delay={0.12}
         >
           <div className="h-64">
+            {multiData.length === 0 ? (
+              <div className="h-full flex items-center justify-center text-xs text-muted-foreground">No accuracy data recorded yet.</div>
+            ) : (
             <ResponsiveContainer width="100%" height="100%">
               <LineChart data={multiData} margin={{ top: 4, right: 4, left: -20, bottom: 0 }}>
                 <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="hsl(var(--border))" />
                 <XAxis dataKey="time" axisLine={false} tickLine={false} tick={{ fontSize: 11, fill: 'hsl(var(--muted-foreground))' }} />
-                <YAxis axisLine={false} tickLine={false} domain={[90, 100]} tick={{ fontSize: 11, fill: 'hsl(var(--muted-foreground))' }} />
+                <YAxis axisLine={false} tickLine={false} domain={[50, 100]} tick={{ fontSize: 11, fill: 'hsl(var(--muted-foreground))' }} />
                 <Tooltip content={<PremiumTooltip />} />
                 <Legend iconType="circle" iconSize={8} wrapperStyle={{ fontSize: '11px', paddingTop: 8 }} />
                 <Line
                   type="monotone" dataKey="accuracy" stroke={COLORS.purple} strokeWidth={2.5}
                   dot={{ fill: COLORS.purple, r: 3, strokeWidth: 0 }}
                   activeDot={{ r: 5, strokeWidth: 2, stroke: '#fff' }}
-                  name="Accuracy %" animationDuration={1400}
+                  name="Confidence %" animationDuration={1400}
                 />
                 <Line
                   type="monotone" dataKey={() => 95} stroke={COLORS.red} strokeWidth={1.5}
@@ -330,6 +346,7 @@ export default function Analytics() {
                 />
               </LineChart>
             </ResponsiveContainer>
+            )}
           </div>
         </ChartCard>
       </div>
@@ -344,6 +361,9 @@ export default function Analytics() {
           delay={0.18}
         >
           <div className="h-60">
+            {multiData.length === 0 ? (
+              <div className="h-full flex items-center justify-center text-xs text-muted-foreground">No vehicle distribution records yet.</div>
+            ) : (
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={multiData} margin={{ top: 4, right: 4, left: -20, bottom: 0 }}>
                 <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="hsl(var(--border))" />
@@ -355,6 +375,7 @@ export default function Analytics() {
                 <Bar dataKey="wagons" stackId="a" fill={COLORS.cyan}  radius={[4,4,0,0]} name="Wagons"  animationDuration={1200} />
               </BarChart>
             </ResponsiveContainer>
+            )}
           </div>
         </ChartCard>
 

@@ -22,7 +22,7 @@ export default function History() {
     return undefined;
   };
 
-  const { data, isLoading } = useDetectionsHistory({
+  const { data, isLoading, isError } = useDetectionsHistory({
     page,
     limit: PAGE_SIZE,
     search: query || undefined,
@@ -72,6 +72,11 @@ export default function History() {
       </div>
 
       {/* Table */}
+      {isError && (
+        <div className="mb-4 p-4 rounded-xl border border-error/20 bg-error/10 text-error text-xs font-medium">
+          Failed to fetch detection history. Verify backend and database connectivity.
+        </div>
+      )}
       <motion.div
         initial={{ opacity: 0, y: 12 }}
         animate={{ opacity: 1, y: 0 }}
@@ -95,7 +100,8 @@ export default function History() {
             </thead>
             <tbody className="divide-y divide-border">
               {rows.map((v, i) => {
-                const primaryObj = v.objects[0];
+                const primaryObj = v.objects?.[0];
+                const hasObj = Boolean(primaryObj);
                 const isLoaded = primaryObj?.className?.includes('loaded');
                 
                 return (
@@ -110,15 +116,16 @@ export default function History() {
                       {new Date(v.createdAt).toLocaleString('en-GB', { day:'2-digit', month:'short', hour:'2-digit', minute:'2-digit', second:'2-digit' })}
                     </td>
                     <td className="px-5 py-3 font-mono text-xs font-semibold text-foreground">{v.id.split('-')[0]}</td>
-                    <td className="px-5 py-3 text-xs text-muted-foreground capitalize">{primaryObj?.className || 'Unknown'}</td>
+                    <td className="px-5 py-3 text-xs text-muted-foreground capitalize">{primaryObj?.className?.replace(/_/g, ' ') || 'No object'}</td>
                     <td className="px-5 py-3">
                       <span className={cn(
                         'inline-flex items-center px-2.5 py-0.5 rounded-full text-[10px] font-semibold',
+                        !hasObj ? 'bg-muted text-muted-foreground' :
                         isLoaded
                           ? 'bg-success/10 text-success'
-                          : 'bg-muted text-muted-foreground'
+                          : 'bg-warning/10 text-warning'
                       )}>
-                        {isLoaded ? 'Loaded' : 'Empty'}
+                        {!hasObj ? 'None' : isLoaded ? 'Loaded' : 'Empty'}
                       </span>
                     </td>
                     <td className="px-5 py-3 font-mono text-xs text-foreground">

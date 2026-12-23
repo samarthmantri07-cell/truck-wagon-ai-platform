@@ -1,5 +1,6 @@
 'use client';
 import { motion } from 'framer-motion';
+import Link from 'next/link';
 import DashboardLayout from '@/layouts/DashboardLayout';
 import { Badge } from '@/components/ui/badge';
 import { MOCK_ALERTS } from '@/constants/mockData';
@@ -128,14 +129,15 @@ function DetectionPanel({ latest }: { latest: DetectionItem | undefined }) {
     );
   }
 
-  const primaryObj = latest.objects[0] || {};
-  const isLoaded = primaryObj.className?.includes('loaded');
+  const primaryObj = latest.objects?.[0];
+  const hasObj = Boolean(primaryObj);
+  const isLoaded = primaryObj?.className?.includes('loaded');
   
   const fields = [
     { label: 'Detection ID', value: latest.id.split('-')[0] },
-    { label: 'Type',         value: primaryObj.className || 'Unknown' },
-    { label: 'State',        value: isLoaded ? 'Loaded' : 'Empty' },
-    { label: 'Confidence',   value: primaryObj.confidence ? `${(primaryObj.confidence * 100).toFixed(1)}%` : 'N/A' },
+    { label: 'Type',         value: hasObj ? primaryObj.className.replace(/_/g, ' ') : 'None Detected' },
+    { label: 'State',        value: hasObj ? (isLoaded ? 'Loaded' : 'Empty') : 'N/A' },
+    { label: 'Confidence',   value: primaryObj?.confidence ? `${(primaryObj.confidence * 100).toFixed(1)}%` : 'N/A' },
     { label: 'Inference',    value: `${latest.processingTimeMs} ms` },
     { label: 'Time',         value: new Date(latest.createdAt).toLocaleTimeString() },
   ];
@@ -180,11 +182,17 @@ function RecentDetections({ detections }: { detections: DetectionItem[] }) {
     >
       <div className="px-5 py-4 border-b border-border flex items-center justify-between">
         <div className="text-sm font-semibold">Recent Detections</div>
-        <span className="label-xs text-brand">View all</span>
+        <Link href="/history" className="label-xs text-brand hover:underline">View all</Link>
       </div>
       <div className="divide-y divide-border">
+        {detections.length === 0 && (
+          <div className="px-5 py-8 text-center text-xs text-muted-foreground">
+            No detections logged yet. Run a scan in Detection or Live Feed.
+          </div>
+        )}
         {detections.slice(0, 5).map((v, i) => {
-          const primaryObj = v.objects[0];
+          const primaryObj = v.objects?.[0];
+          const hasObj = Boolean(primaryObj);
           const isLoaded = primaryObj?.className?.includes('loaded');
           
           return (
@@ -198,22 +206,22 @@ function RecentDetections({ detections }: { detections: DetectionItem[] }) {
               <div className="flex items-center gap-3 min-w-0">
                 <div className={cn(
                   'w-2 h-2 rounded-full flex-shrink-0',
-                  isLoaded ? 'bg-success' : 'bg-muted-foreground'
+                  !hasObj ? 'bg-slate-400' : isLoaded ? 'bg-success' : 'bg-muted-foreground'
                 )} />
                 <div className="min-w-0">
                   <div className="text-xs font-mono font-semibold text-foreground truncate">{v.id.split('-')[0]}</div>
-                  <div className="text-[10px] text-muted-foreground capitalize">{primaryObj?.className || 'Unknown'}</div>
+                  <div className="text-[10px] text-muted-foreground capitalize">{primaryObj?.className?.replace(/_/g, ' ') || 'No object'}</div>
                 </div>
               </div>
               <div className="text-right flex-shrink-0 ml-4">
                 <div className={cn(
                   'text-[10px] font-semibold',
-                  isLoaded ? 'text-success' : 'text-muted-foreground'
+                  !hasObj ? 'text-muted-foreground' : isLoaded ? 'text-success' : 'text-muted-foreground'
                 )}>
-                  {isLoaded ? 'Loaded' : 'Empty'}
+                  {!hasObj ? 'None' : isLoaded ? 'Loaded' : 'Empty'}
                 </div>
                 <div className="text-[10px] text-muted-foreground font-mono">
-                  {primaryObj?.confidence ? `${(primaryObj.confidence * 100).toFixed(0)}%` : '0%'}
+                  {primaryObj?.confidence ? `${(primaryObj.confidence * 100).toFixed(0)}%` : '—'}
                 </div>
               </div>
             </motion.div>
@@ -225,18 +233,20 @@ function RecentDetections({ detections }: { detections: DetectionItem[] }) {
 }
 
 export default function Dashboard() {
-  const { data: stats, isLoading: statsLoading } = useDashboardStats();
-  const { data: history, isLoading: historyLoading } = useDetectionsHistory({ limit: 5 });
+  const { data: stats, isLoading: statsLoading, isError: statsError } = useDashboardStats();
+  const { data: history, isLoading: historyLoading, isError: historyError } = useDetectionsHistory({ limit: 5 });
 
-  const total = stats?.total_detections || 0;
-  const loaded = stats?.loaded || 0;
-  const empty = stats?.empty || 0;
+  const total = stats?.total_detections ?? 0;
+  const loaded = stats?.loaded ?? 0;
+  const empty = stats?.empty ?? 0;
+  const objTotal = loaded + empty;
+  const avgAcc = stats?.avg_accuracy;
   
   const kpis = [
-    { label: 'Total Detected', value: total.toLocaleString(), icon: Truck, sub: 'Today' },
-    { label: 'Loaded',         value: loaded.toLocaleString(),   icon: Box,   sub: total > 0 ? `${((loaded / total) * 100).toFixed(0)}% of total` : '0%' },
-    { label: 'Empty',          value: empty.toLocaleString(),    icon: Box,   sub: total > 0 ? `${((empty  / total) * 100).toFixed(0)}% of total` : '0%' },
-    { label: 'Avg Accuracy',   value: `96.5%`,              icon: Target,sub: 'Detection confidence' }, // Mocking accuracy as DB doesn't aggregate it easily here
+    { label: 'Total Detected', value: total.toLocaleString(), icon: Truck, sub: 'Total runs logged' },
+    { label: 'Loaded',         value: loaded.toLocaleString(),   icon: Box,   sub: objTotal > 0 ? `${((loaded / objTotal) * 100).toFixed(0)}% of objects` : '0%' },
+    { label: 'Empty',          value: empty.toLocaleString(),    icon: Box,   sub: objTotal > 0 ? `${((empty  / objTotal) * 100).toFixed(0)}% of objects` : '0%' },
+    { label: 'Avg Confidence', value: avgAcc ? `${avgAcc}%` : 'N/A', icon: Target, sub: 'Model average' },
   ];
 
   if (statsLoading || historyLoading) {
@@ -252,7 +262,13 @@ export default function Dashboard() {
 
   return (
     <DashboardLayout title="AI Monitoring Console">
-      <WelcomeStrip activeCameras={stats?.active_cameras || 0} uptime={stats?.system_uptime || '99.9%'} />
+      {(statsError || historyError) && (
+        <div className="mb-6 p-4 rounded-xl border border-error/20 bg-error/10 text-error text-xs font-medium flex items-center gap-2">
+          <AlertTriangle className="w-4 h-4 flex-shrink-0" />
+          Unable to load live database metrics. Verify backend and PostgreSQL connectivity.
+        </div>
+      )}
+      <WelcomeStrip activeCameras={stats?.active_cameras ?? 0} uptime={stats?.system_uptime || 'N/A'} />
 
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
         {kpis.map((k, i) => (

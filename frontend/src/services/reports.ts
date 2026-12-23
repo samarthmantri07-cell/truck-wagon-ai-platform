@@ -25,7 +25,6 @@ export const generateReport = async (): Promise<Report> => {
 };
 
 export const getDownloadUrl = (filePath: string) => {
-  const token = localStorage.getItem('token');
   const baseUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000/api';
-  return `${baseUrl.replace('/api', '')}${filePath}?token=${token}`; // Wait, static files don't need token if served static, but we can just use the static path.
+  return `${baseUrl.replace('/api', '')}${filePath}`;
 };

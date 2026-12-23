@@ -1,8 +1,7 @@
 const PDFDocument = require('pdfkit');
 const fs = require('fs');
 const path = require('path');
-const { PrismaClient } = require('@prisma/client');
-const prisma = new PrismaClient();
+const prisma = require('../config/prisma');
 const crypto = require('crypto');
 
 const generateReport = async (req, res, next) => {
@@ -42,8 +41,8 @@ const generateReport = async (req, res, next) => {
     const emergency = false;
     const status = confidence > 0.8 ? 'PASSED' : 'FLAGGED';
 
-    // 3. Generate PDF
-    const filename = `Inspection_Report_${dateStr}_${timeStr}.pdf`;
+    // 3. Generate PDF (include inspectionId suffix to prevent filename collisions)
+    const filename = `Inspection_Report_${dateStr}_${timeStr}_${inspectionId}.pdf`;
     const reportsDir = path.join(__dirname, '../../uploads/reports');
     if (!fs.existsSync(reportsDir)) {
       fs.mkdirSync(reportsDir, { recursive: true });

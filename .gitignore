@@ -46,6 +46,7 @@ logs/
 # Uploads
 # ===========================
 uploads/
+ai-engine/api/predictions/
 
 # ===========================
 # VS Code

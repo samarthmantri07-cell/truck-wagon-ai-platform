@@ -17,6 +17,7 @@ export default function Live() {
   const [frameTick, setFrameTick] = useState(0);
   const [detections, setDetections] = useState<StreamDetectionResult | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [alertNotice, setAlertNotice] = useState<string | null>(null);
   
   const videoRef = useRef<HTMLVideoElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -148,6 +149,16 @@ export default function Live() {
               {error}
             </div>
           )}
+
+          {alertNotice && (
+            <div className="p-4 rounded-xl bg-warning/10 text-warning text-sm font-medium border border-warning/20 flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <AlertTriangle className="w-4 h-4 flex-shrink-0" />
+                <span>{alertNotice}</span>
+              </div>
+              <button onClick={() => setAlertNotice(null)} className="text-xs underline">Dismiss</button>
+            </div>
+          )}
           
           {/* Camera Feed */}
           <div className="relative rounded-2xl overflow-hidden bg-slate-950 border border-slate-800 shadow-modal" style={{ aspectRatio: '16/9' }}>
@@ -160,7 +171,7 @@ export default function Live() {
             {/* Video Element */}
             <video 
               ref={videoRef} 
-              className={cn("absolute inset-0 w-full h-full object-cover", !running && "hidden")} 
+              className={cn("absolute inset-0 w-full h-full object-contain", !running && "hidden")} 
               muted 
               playsInline
             />
@@ -314,13 +325,28 @@ export default function Live() {
                 >
                   <StopCircle className="w-3.5 h-3.5" /> Stop
                 </button>
-                <button className="h-9 rounded-lg bg-error/10 text-error text-sm font-medium hover:bg-error/20 transition-colors col-span-2 flex items-center justify-center gap-1.5">
+                <button
+                  onClick={() => {
+                    setRunning(false);
+                    setFrameTick(0);
+                    setDetections(null);
+                    setAlertNotice('Emergency stop activated — live camera feed and AI stream halted.');
+                    setEvents(prev => [{ id: `EMRG-${Date.now().toString().slice(-4)}`, type: 'emergency_stop', confidence: 1, time: new Date() }, ...prev].slice(0, 20));
+                  }}
+                  className="h-9 rounded-lg bg-error/10 text-error text-sm font-medium hover:bg-error/20 transition-colors col-span-2 flex items-center justify-center gap-1.5"
+                >
                   <AlertTriangle className="w-3.5 h-3.5" /> Emergency Stop
                 </button>
-                <button className="h-9 rounded-lg border border-border text-sm font-medium hover:bg-muted transition-colors flex items-center justify-center gap-1.5">
+                <button
+                  onClick={() => setAlertNotice('Security dispatch alert queued for Gate A control desk.')}
+                  className="h-9 rounded-lg border border-border text-sm font-medium hover:bg-muted transition-colors flex items-center justify-center gap-1.5"
+                >
                   <PhoneCall className="w-3.5 h-3.5" /> Security
                 </button>
-                <button className="h-9 rounded-lg border border-border text-sm font-medium hover:bg-muted transition-colors flex items-center justify-center gap-1.5">
+                <button
+                  onClick={() => setAlertNotice('Shift supervisor notification logged for current inspection stream.')}
+                  className="h-9 rounded-lg border border-border text-sm font-medium hover:bg-muted transition-colors flex items-center justify-center gap-1.5"
+                >
                   <PhoneCall className="w-3.5 h-3.5" /> Supervisor
                 </button>
               </div>

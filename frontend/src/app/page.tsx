@@ -77,8 +77,8 @@ function Nav() {
           </a>
         ))}
       </div>
-      <Link href="/login" className="text-sm font-medium px-4 py-2 rounded-lg bg-foreground text-background hover:bg-foreground/90 transition-all hover:-translate-y-px">
-        Employee Login
+      <Link href="/dashboard" className="text-sm font-medium px-4 py-2 rounded-lg bg-foreground text-background hover:bg-foreground/90 transition-all hover:-translate-y-px">
+        Enter AI Detection Monitor
       </Link>
     </motion.nav>
   );
@@ -230,10 +230,10 @@ function Hero() {
             transition={{ type: 'spring', stiffness: 200, damping: 18 }}
           >
             <Link
-              href="/login"
+              href="/dashboard"
               className="inline-flex items-center gap-2 px-7 py-3.5 rounded-xl border border-border bg-white/60 backdrop-blur-md text-foreground text-sm font-medium hover:bg-white/80 transition-colors"
             >
-              Employee Login
+              Enter AI Detection Monitor
             </Link>
           </motion.div>
 
@@ -537,8 +537,8 @@ function CTA() {
         </p>
         <div className="mt-12 flex flex-col sm:flex-row items-center justify-center gap-3">
           <motion.div whileHover={{ scale: 1.03, y: -2 }} whileTap={{ scale: 0.97 }}>
-            <Link href="/login" className="inline-flex items-center gap-2 px-8 py-4 rounded-xl bg-foreground text-background text-sm font-medium shadow-md hover:shadow-lg transition-shadow">
-              Employee Login <ArrowRight className="w-4 h-4" />
+            <Link href="/dashboard" className="inline-flex items-center gap-2 px-8 py-4 rounded-xl bg-foreground text-background text-sm font-medium shadow-md hover:shadow-lg transition-shadow">
+              Enter AI Detection Monitor <ArrowRight className="w-4 h-4" />
             </Link>
           </motion.div>
           <motion.a href="#platform" whileHover={{ scale: 1.02, y: -1 }} className="inline-flex items-center gap-2 px-8 py-4 rounded-xl border border-border text-sm font-medium hover:bg-muted transition-all">

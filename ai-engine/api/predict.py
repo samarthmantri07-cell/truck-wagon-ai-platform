@@ -40,7 +40,7 @@ def get_gpu_name():
         return torch.cuda.get_device_name(0)
     return "None"
 
-def run_inference(image: np.ndarray):
+def run_inference(image: np.ndarray, save_output: bool = True):
     """
     Run YOLO inference on a single image.
     """
@@ -60,6 +60,8 @@ def run_inference(image: np.ndarray):
     boxes = result.boxes
     names = model.names
     
+    annotated = image.copy() if save_output else None
+
     for box in boxes:
         x1, y1, x2, y2 = map(int, box.xyxy[0].tolist())
         conf = float(box.conf[0])
@@ -77,15 +79,15 @@ def run_inference(image: np.ndarray):
             }
         })
         
-        # Draw bounding box for saving
-        cv2.rectangle(image, (x1, y1), (x2, y2), (0, 255, 0), 2)
-        label = f"{cls_name} {conf:.2f}"
-        cv2.putText(image, label, (x1, y1 - 10), cv2.FONT_HERSHEY_SIMPLEX, 0.5, (0, 255, 0), 2)
+        if annotated is not None:
+            cv2.rectangle(annotated, (x1, y1), (x2, y2), (0, 255, 0), 2)
+            label = f"{cls_name} {conf:.2f}"
+            cv2.putText(annotated, label, (x1, max(y1 - 10, 12)), cv2.FONT_HERSHEY_SIMPLEX, 0.5, (0, 255, 0), 2)
         
-    # Save image
-    timestamp = int(time.time() * 1000)
-    save_path = os.path.join(settings.PREDICTIONS_DIR, f"prediction_{timestamp}.jpg")
-    cv2.imwrite(save_path, image)
-    logger.info(f"Saved prediction image to {save_path}")
+    if annotated is not None:
+        timestamp = int(time.time() * 1000)
+        save_path = os.path.join(settings.PREDICTIONS_DIR, f"prediction_{timestamp}.jpg")
+        cv2.imwrite(save_path, annotated)
+        logger.info(f"Saved prediction image to {save_path}")
     
     return detections, processing_time_ms

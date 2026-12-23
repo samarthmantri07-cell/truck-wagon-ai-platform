@@ -1,10 +1,16 @@
-const { PrismaClient } = require('@prisma/client');
-const prisma = new PrismaClient();
+const prisma = require('../config/prisma');
 
 class DetectionRepository {
   async createUpload(filePath) {
     return prisma.upload.create({
       data: { filePath }
+    });
+  }
+
+  async updateUploadStatus(uploadId, status) {
+    return prisma.upload.update({
+      where: { id: uploadId },
+      data: { status }
     });
   }
 
@@ -35,21 +41,32 @@ class DetectionRepository {
   async getDetections(page = 1, limit = 50, filters = {}, sort = { createdAt: 'desc' }) {
     const skip = (page - 1) * limit;
 
-    // Build Prisma where clause
-    const where = {};
+    // Combine className and search filters via AND so both apply cleanly together
+    const andConditions = [];
     if (filters.className) {
-      where.objects = {
-        some: { className: filters.className }
-      };
+      andConditions.push({
+        objects: {
+          some: { className: { contains: filters.className, mode: 'insensitive' } }
+        }
+      });
     }
     if (filters.success !== undefined) {
-      where.success = filters.success;
+      andConditions.push({ success: filters.success });
     }
     if (filters.search) {
-      where.objects = {
-        some: { className: { contains: filters.search, mode: 'insensitive' } }
-      };
+      andConditions.push({
+        OR: [
+          { id: { contains: filters.search, mode: 'insensitive' } },
+          {
+            objects: {
+              some: { className: { contains: filters.search, mode: 'insensitive' } }
+            }
+          }
+        ]
+      });
     }
+
+    const where = andConditions.length > 0 ? { AND: andConditions } : {};
 
     const [data, total] = await Promise.all([
       prisma.detection.findMany({
@@ -72,7 +89,7 @@ class DetectionRepository {
       limit,
       totalPages: Math.ceil(total / limit)
     };
-  }   // <---- THIS IS MISSING
+  }
 
   async createVideoMetadata(uploadId, processingTimeMs, frameCount, fps, avgConfidence, detectionSummary) {
     return prisma.videoMetadata.create({

@@ -1,10 +1,10 @@
 'use client';
+import { useState } from 'react';
 import { motion } from 'framer-motion';
 import DashboardLayout from '@/layouts/DashboardLayout';
-import { Badge } from '@/components/ui/badge';
-import { MOCK_CAMERAS } from '@/constants/mockData';
+import { MOCK_CAMERAS, Camera as CameraType } from '@/constants/mockData';
 import { cn } from '@/lib/utils';
-import { Wifi, WifiOff, AlertCircle, Camera, Activity } from 'lucide-react';
+import { Wifi, WifiOff, AlertCircle, Camera, X } from 'lucide-react';
 
 function StatusIcon({ status }: { status: 'online' | 'offline' | 'warning' }) {
   if (status === 'online')  return <Wifi        className="w-4 h-4 text-success" />;
@@ -13,6 +13,33 @@ function StatusIcon({ status }: { status: 'online' | 'offline' | 'warning' }) {
 }
 
 export default function Cameras() {
+  const [cameras, setCameras] = useState<CameraType[]>(MOCK_CAMERAS);
+  const [editingCam, setEditingCam] = useState<CameraType | null>(null);
+  const [editUrl, setEditUrl] = useState('');
+
+  const handleToggleConnection = (id: string) => {
+    setCameras(prev => prev.map(cam => {
+      if (cam.id !== id) return cam;
+      const goingOnline = cam.status === 'offline';
+      return {
+        ...cam,
+        status: goingOnline ? 'online' : 'offline',
+        fps: goingOnline ? 30 : 0,
+      };
+    }));
+  };
+
+  const openConfigure = (cam: CameraType) => {
+    setEditingCam(cam);
+    setEditUrl(cam.rtspUrl);
+  };
+
+  const saveConfigure = () => {
+    if (!editingCam) return;
+    setCameras(prev => prev.map(c => c.id === editingCam.id ? { ...c, rtspUrl: editUrl } : c));
+    setEditingCam(null);
+  };
+
   return (
     <DashboardLayout title="Camera Management">
       <div className="mb-8">
@@ -25,9 +52,9 @@ export default function Cameras() {
       {/* Summary pills */}
       <div className="flex items-center gap-3 mb-8">
         {[
-          { label: 'Online', count: MOCK_CAMERAS.filter(c => c.status === 'online').length, color: 'text-success' },
-          { label: 'Warning', count: MOCK_CAMERAS.filter(c => c.status === 'warning').length, color: 'text-warning' },
-          { label: 'Offline', count: MOCK_CAMERAS.filter(c => c.status === 'offline').length, color: 'text-error' },
+          { label: 'Online', count: cameras.filter(c => c.status === 'online').length, color: 'text-success' },
+          { label: 'Warning', count: cameras.filter(c => c.status === 'warning').length, color: 'text-warning' },
+          { label: 'Offline', count: cameras.filter(c => c.status === 'offline').length, color: 'text-error' },
         ].map(s => (
           <div key={s.label} className="flex items-center gap-2 px-4 py-2 rounded-xl border border-border bg-card">
             <span className={cn('text-lg font-semibold font-mono', s.color)}>{s.count}</span>
@@ -37,7 +64,7 @@ export default function Cameras() {
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5">
-        {MOCK_CAMERAS.map((cam, i) => (
+        {cameras.map((cam, i) => (
           <motion.div
             key={cam.id}
             initial={{ opacity: 0, y: 16 }}
@@ -102,15 +129,21 @@ export default function Cameras() {
               </div>
 
               <div className="mt-4 flex gap-2">
-                <button className="flex-1 h-8 rounded-lg border border-border text-xs font-medium text-foreground hover:bg-muted transition-colors">
+                <button
+                  onClick={() => openConfigure(cam)}
+                  className="flex-1 h-8 rounded-lg border border-border text-xs font-medium text-foreground hover:bg-muted transition-colors"
+                >
                   Configure
                 </button>
-                <button className={cn(
-                  'flex-1 h-8 rounded-lg text-xs font-medium transition-colors',
-                  cam.status === 'offline'
-                    ? 'bg-foreground text-background hover:bg-foreground/90'
-                    : 'bg-error/10 text-error hover:bg-error/20'
-                )}>
+                <button
+                  onClick={() => handleToggleConnection(cam.id)}
+                  className={cn(
+                    'flex-1 h-8 rounded-lg text-xs font-medium transition-colors',
+                    cam.status === 'offline'
+                      ? 'bg-foreground text-background hover:bg-foreground/90'
+                      : 'bg-error/10 text-error hover:bg-error/20'
+                  )}
+                >
                   {cam.status === 'offline' ? 'Reconnect' : 'Disconnect'}
                 </button>
               </div>
@@ -118,6 +151,36 @@ export default function Cameras() {
           </motion.div>
         ))}
       </div>
+
+      {editingCam && (
+        <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="w-full max-w-md rounded-2xl border border-border bg-card p-6 shadow-modal space-y-4">
+            <div className="flex items-center justify-between">
+              <h3 className="text-sm font-semibold">Configure {editingCam.name}</h3>
+              <button onClick={() => setEditingCam(null)} className="text-muted-foreground hover:text-foreground">
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <div className="space-y-1.5">
+              <label className="label-xs">RTSP Stream URL</label>
+              <input
+                type="text"
+                value={editUrl}
+                onChange={(e) => setEditUrl(e.target.value)}
+                className="w-full h-9 px-3 rounded-lg border border-border bg-muted/40 text-xs font-mono text-foreground focus:outline-none focus:ring-2 focus:ring-ring"
+              />
+            </div>
+            <div className="flex justify-end gap-2 pt-2">
+              <button onClick={() => setEditingCam(null)} className="px-4 h-9 rounded-lg border border-border text-xs font-medium hover:bg-muted">
+                Cancel
+              </button>
+              <button onClick={saveConfigure} className="px-4 h-9 rounded-lg bg-foreground text-background text-xs font-medium hover:bg-foreground/90">
+                Save Stream URL
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </DashboardLayout>
   );
 }
